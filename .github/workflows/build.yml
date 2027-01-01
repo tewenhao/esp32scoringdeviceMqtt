@@ -62,3 +62,11 @@ jobs:
             test/host_efp1/test_efp1.cpp src/EFP1Message.cpp \
             -o /tmp/test_efp1
           /tmp/test_efp1
+
+      - name: FastADC1 bounded read host test (ASan/UBSan)
+        run: |
+          g++ -std=c++14 -g -O0 -Wall -Wextra \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I test/host_fastadc1 -I src \
+            test/host_fastadc1/test_fastadc1.cpp -o /tmp/test_fastadc1
+          /tmp/test_fastadc1
