@@ -431,6 +431,23 @@ void MultiWeaponSensor::DoFullScan() {
   // allow external charges to flow to gnd
   Set_IODirectionAndValue(0, 0);
 
+  // C-03: a stalled ADC read. PowerProblem doubles as the "sensor fault"
+  // state: it is otherwise never set, and it already reaches the LED panels
+  // (MASK_POWER_PROBLEM -> ShowPowerFailure) through the lights event.
+  // While it is set, every tick only probes the ADC and makes no decisions.
+  if (PowerProblem) {
+    fast_adc1_clear_timeout();
+    (void)fast_adc1_get_raw_inline((adc1_channel_t)piste_analog);
+    if (fast_adc1_timed_out()) {
+      return; // still stalled: skip this tick
+    }
+    // Recovered. The debouncers measure time, so the gap would look like
+    // continuous contact: start clean. DoReset() also clears the fault lamp.
+    PowerProblem = false;
+    DoReset();
+  }
+  fast_adc1_clear_timeout();
+
   weapon_t temp = GetWeapon();
 
   if (m_ActualWeapon != temp) {
@@ -471,6 +488,15 @@ void MultiWeaponSensor::DoFullScan() {
   case SABRE:
     DoSabre();
     break;
+  }
+
+  // C-03: a read timed out during this tick, so some decisions above used a
+  // fake value of 0. Throw the whole tick away: DoReset() clears lamps and
+  // debouncers, and with PowerProblem set it shows the fault on the panels.
+  // No score is touched; scores live in the state machine.
+  if (fast_adc1_timed_out()) {
+    PowerProblem = true;
+    DoReset();
   }
 }
 
