@@ -7,6 +7,9 @@
 
 static uint32_t channel_mask = 0;
 
+// C-03: set by fast_adc1_get_raw_inline() when a conversion times out.
+volatile bool fast_adc1_timeout_flag = false;
+
 // List of all RTC-capable GPIOs on ESP32
 static const gpio_num_t rtc_gpio_list[] = {
     GPIO_NUM_0, GPIO_NUM_2, GPIO_NUM_4, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_15,
