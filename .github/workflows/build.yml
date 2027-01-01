@@ -1,0 +1,64 @@
+# Build check for every pull request and every push to main.
+# Builds the PlatformIO firmware (env esp32dev) and runs the host-side tests
+# that need no device. Nothing is flashed or uploaded.
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # update_version.py and CMakeLists.txt run `git describe --tags`
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Install PlatformIO
+        run: python -m pip install --upgrade platformio
+
+      - name: Build firmware (esp32dev)
+        run: pio run -e esp32dev
+
+      - name: Firmware size
+        if: success()
+        run: pio run -e esp32dev -t size | tail -n 20
+
+  host-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: EFP1Message host test (ASan/UBSan)
+        run: |
+          g++ -std=c++14 -g -O0 -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I test/host_efp1 -I src \
+            test/host_efp1/test_efp1.cpp src/EFP1Message.cpp \
+            -o /tmp/test_efp1
+          /tmp/test_efp1
