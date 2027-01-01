@@ -37,9 +37,11 @@ ResistorDividerCalibrator MyCalibrator;
 void MultiWeaponSensor::initializeResistorThresholds() {
   // MyCalibrator.begin((adc1_channel_t)br_analog, (adc1_channel_t)cr_analog);
   bool success = true;
-  if ((!MyCalibrator.begin((adc1_channel_t)br_analog,
-                           (adc1_channel_t)cr_analog)) &&
-      (ForceThresholdCalibration)) {
+  // begin() also loads the saved calibration from NVS. It returns true only
+  // when every value loaded and the saved version is current.
+  bool haveCalibration = MyCalibrator.begin((adc1_channel_t)br_analog,
+                                            (adc1_channel_t)cr_analog);
+  if ((!haveCalibration) && (ForceThresholdCalibration)) {
     printf("\nCalibration will be done on the connector of the right fencer "
            "(Left on view from the back, Green light\n");
     printf("The calibration will be done in 2 phases.\n");
@@ -60,10 +62,25 @@ void MultiWeaponSensor::initializeResistorThresholds() {
     }
     // Only save result is calibration was successful
     if (success) {
-      MyCalibrator.save_calibration_to_nvs(CALIBRATION_VERSION);
+      haveCalibration = true;
+      if (!MyCalibrator.save_calibration_to_nvs(CALIBRATION_VERSION)) {
+        printf("Saving the calibration failed; it is used until the next "
+               "reboot only.\n");
+      }
     }
   }
-  MyCalibrator.set_default_calibration();
+  // C-01: fall back to the defaults only when there is no usable calibration.
+  // A failed or partial NVS load, or a failed calibration, can leave some
+  // values changed, so the defaults replace all of them.
+  if (haveCalibration) {
+    printf("Using calibration (version %d): Vgpio %.4f V, r1 %.2f Ohm, "
+           "r1_Ax %.2f Ohm, r3 %.2f Ohm\n",
+           MyCalibrator.get_CalVersion(), MyCalibrator.get_v_gpio(),
+           MyCalibrator.get_r1_eff(), MyCalibrator.get_r1_Ax_eff(),
+           MyCalibrator.get_r3_eff());
+  } else {
+    MyCalibrator.set_default_calibration();
+  }
   constexpr int sdev = 7;
   // During calibration we have measured a sdev of 6-7 ADC raw units (constant
   // over the entire range) I'm not adding extra correction factors here. These
