@@ -8,7 +8,9 @@
 #define piste_analog 34
 #define cr_analog 35
 #define br_analog 32*/
-// Below table uses AD channels and not pin numbers
+// Below table uses AD channels and not pin numbers.
+// ADC1 channel 0 = GPIO36, 3 = GPIO39, 4 = GPIO32, 6 = GPIO34, 7 = GPIO35
+// (confirmed for our PCB, C-02).
 #define cl_analog 0
 #define bl_analog 3
 #define piste_analog 6
