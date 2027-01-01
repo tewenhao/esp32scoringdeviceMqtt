@@ -1,6 +1,26 @@
 #include <driver/gpio.h> // Ensure ESP32 GPIO driver is included
 #include <esp32-hal.h>
 
+#include "hardwaredefinition.h"
+#include "FastADC1.h"
+
+// C-02: this file hardcodes the driver pins instead of using the *_driver
+// names in FastADC1.h. The hardware team confirmed (2027-01-01) that our PCB
+// uses the SECOND_PROTO pins. These checks stop the build if FastADC1.h and
+// this file ever disagree, so a pin change has to be made in both places.
+// Bit order of the direction/value bytes: al 0x01, bl 0x02, cl 0x04,
+// ar 0x08, br 0x10, cr 0x20, piste 0x40.
+#ifdef SECOND_PROTO
+static_assert(al_driver == 33, "al driver: update Set_IODirectionAndValue()");
+static_assert(bl_driver == 21, "bl driver: update Set_IODirectionAndValue()");
+static_assert(cl_driver == 23, "cl driver: update Set_IODirectionAndValue()");
+static_assert(ar_driver == 25, "ar driver: update Set_IODirectionAndValue()");
+static_assert(br_driver == 5, "br driver: update Set_IODirectionAndValue()");
+static_assert(cr_driver == 18, "cr driver: update Set_IODirectionAndValue()");
+static_assert(piste_driver == 19,
+              "piste driver: update Set_IODirectionAndValue()");
+#endif
+
 // ESP32 Register Addresses
 #define GPIO_ENABLE_REG (DR_REG_GPIO_BASE + 0x20)    // GPIO 0-31 direction
 #define GPIO_ENABLE1_REG (DR_REG_GPIO_BASE + 0x24)   // GPIO 32-39 direction
